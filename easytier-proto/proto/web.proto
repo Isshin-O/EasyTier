@@ -31,6 +31,8 @@ message HeartbeatRequest {
   optional bool support_dns_config_patch = 13;
   // GetConfig returns saved port-forward comments; older peers omit this bit.
   bool support_port_forward_comments = 14;
+  // Fork-only field: numbered far from upstream so new upstream fields cannot collide.
+  optional bool support_peer_enabled = 100;
 }
 
 message HeartbeatResponse {
