@@ -22,7 +22,7 @@ import PeerListInput from './PeerListInput.vue'
 import { createVpnPortalConfig } from '../modules/vpnPortal'
 import type { VpnPortalClientConfig } from '../types/network'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   derpMapApi?: DerpMapApi
   actionLabel?: string
   configInvalid?: boolean
@@ -33,7 +33,10 @@ const props = defineProps<{
   hideSecureMode?: boolean
   /// Central members save their clients through the configuration owner.
   editVpnPortalClients?: boolean
-}>()
+  allowPeerToggle?: boolean
+}>(), {
+  allowPeerToggle: true,
+})
 
 defineEmits(['runNetwork'])
 
@@ -369,7 +372,7 @@ function removeVpnPortalClient(index: number) {
                   <div class="items-center flex flex-col p-fluid gap-y-2">
                     <PeerListInput id="initial_nodes" :derp-map-api="derpMapApi" v-model="curNetwork.peers" :protos="protos"
                       defaultUrl="tcp://:11010" :add-label="t('add_initial_node')"
-                      :placeholder="t('initial_node_placeholder')" />
+                      :placeholder="t('initial_node_placeholder')" :allow-toggle="props.allowPeerToggle" />
                   </div>
                 </div>
               </div>

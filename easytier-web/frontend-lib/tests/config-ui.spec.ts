@@ -258,6 +258,7 @@ const PeerListInputStub = defineComponent({
     modelValue: Array,
     id: String,
     addLabel: String,
+    protos: Object,
   },
   emits: ['update:modelValue'],
   setup(props, { attrs, emit }) {
@@ -267,6 +268,7 @@ const PeerListInputStub = defineComponent({
       value: (props.modelValue ?? []).map((peer: { uri: string }) => peer.uri).join(','),
       'data-stub': 'peer-list-input',
       'data-add-label': props.addLabel,
+      'data-protos': Object.keys((props.protos ?? {}) as Record<string, number>).join(','),
       onInput: (event: Event) => emit('update:modelValue', splitList((event.target as HTMLInputElement).value).map(uri => ({
         uri,
         enabled: true,

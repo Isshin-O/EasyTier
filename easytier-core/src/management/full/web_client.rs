@@ -438,6 +438,7 @@ fn build_heartbeat_request(
         support_manual_routes_patch: true,
         support_dns_config_patch: Some(true),
         support_port_forward_comments: true,
+        support_peer_enabled: Some(true),
     }
 }
 

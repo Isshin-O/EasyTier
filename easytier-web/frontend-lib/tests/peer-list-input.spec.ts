@@ -1,5 +1,5 @@
-import { mount } from '@vue/test-utils'
-import { defineComponent, h, ref } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import PeerListInput from '../src/components/PeerListInput.vue'
 
@@ -25,6 +25,7 @@ const ButtonStub = defineComponent({
   props: {
     icon: String,
     ariaLabel: String,
+    disabled: Boolean,
   },
   emits: ['click'],
   setup(props, { emit }) {
@@ -32,7 +33,24 @@ const ButtonStub = defineComponent({
       type: 'button',
       'data-icon': props.icon,
       'aria-label': props.ariaLabel,
+      ...(props.disabled ? { disabled: true } : {}),
       onClick: () => emit('click'),
+    })
+  },
+})
+
+const DerpMapDialogStub = defineComponent({
+  name: 'DerpMapDialog',
+  props: {
+    modelValue: { type: Array, required: true },
+    api: Object,
+  },
+  setup(props) {
+    return () => h('button', {
+      type: 'button',
+      'data-stub': 'derp-map',
+      'data-peers': (props.modelValue as string[]).join(','),
+      onClick: () => (props.modelValue as string[]).push('derp://relay.example'),
     })
   },
 })
@@ -87,5 +105,77 @@ describe('PeerListInput', () => {
     await wrapper.find('[data-stub="add-peer"]').trigger('click')
     expect(peers.value).toHaveLength(2)
     expect(peers.value[1]).toEqual({ uri: 'tcp://:11010', enabled: true })
+  })
+
+  it('disables the toggle for unsupported remote cores', () => {
+    const peers = ref([{ uri: 'tcp://active:11010', enabled: true }])
+    const Host = defineComponent({
+      setup() {
+        return () => h(PeerListInput, {
+          modelValue: peers.value,
+          protos: { tcp: 11010 },
+          addLabel: 'Add',
+          allowToggle: false,
+        })
+      },
+    })
+    const wrapper = mount(Host, {
+      global: {
+        stubs: {
+          Button: ButtonStub,
+          UrlInput: UrlInputStub,
+        },
+      },
+    })
+
+    expect(wrapper.find('button[data-icon="pi pi-eye"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('adds imported DERP nodes as enabled peers', async () => {
+    const peers = ref([
+      { uri: 'tcp://active:11010', enabled: true },
+      { uri: 'udp://paused:11010', enabled: false },
+    ])
+    const Host = defineComponent({
+      setup() {
+        return () => h(PeerListInput, {
+          modelValue: peers.value,
+          derpMapApi: { import_derp_map: vi.fn() },
+          protos: { tcp: 11010, udp: 11010 },
+          addLabel: 'Add',
+        })
+      },
+    })
+    const wrapper = mount(Host, {
+      global: {
+        stubs: {
+          Button: ButtonStub,
+          UrlInput: UrlInputStub,
+          DerpMapDialog: DerpMapDialogStub,
+        },
+      },
+    })
+
+    const dialog = wrapper.get('[data-stub="derp-map"]')
+    expect(dialog.attributes('data-peers')).toBe('tcp://active:11010,udp://paused:11010')
+
+    await dialog.trigger('click')
+    await flushPromises()
+    expect(peers.value).toEqual([
+      { uri: 'tcp://active:11010', enabled: true },
+      { uri: 'udp://paused:11010', enabled: false },
+      { uri: 'derp://relay.example', enabled: true },
+    ])
+
+    peers.value[1].enabled = true
+    peers.value.splice(0, 1)
+    await nextTick()
+    expect(wrapper.get('[data-stub="derp-map"]').attributes('data-peers'))
+      .toBe('udp://paused:11010,derp://relay.example')
+  })
+
+  it('hides the DERP import without an API', () => {
+    const { wrapper } = mountPeerList()
+    expect(wrapper.find('[data-stub="derp-map"]').exists()).toBe(false)
   })
 })
