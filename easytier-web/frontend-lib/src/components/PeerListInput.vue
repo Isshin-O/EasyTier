@@ -7,13 +7,16 @@ import DerpMapDialog from './DerpMapDialog.vue'
 import UrlInput from './UrlInput.vue'
 import type { NetworkPeerConfig } from '../types/network'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   derpMapApi?: DerpMapApi
   protos: { [proto: string]: number }
   addLabel: string
   placeholder?: string
   defaultUrl?: string
-}>()
+  allowToggle?: boolean
+}>(), {
+  allowToggle: true,
+})
 
 const peers = defineModel<NetworkPeerConfig[]>({ required: true })
 const { t } = useI18n()
@@ -65,8 +68,11 @@ watch(uris, (list) => {
             severity="secondary"
             text
             rounded
+            :disabled="props.allowToggle === false"
             :aria-label="t(peer.enabled === false ? 'enable_initial_node' : 'disable_initial_node')"
-            :title="t(peer.enabled === false ? 'enable_initial_node' : 'disable_initial_node')"
+            :title="t(props.allowToggle === false
+              ? 'initial_node_toggle_requires_upgrade'
+              : (peer.enabled === false ? 'enable_initial_node' : 'disable_initial_node'))"
             @click="togglePeer(peer)"
           />
           <Button
