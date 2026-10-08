@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import RemoteManagement from '../src/components/RemoteManagement.vue'
@@ -148,6 +148,15 @@ vi.mock('primevue', async () => {
   }
 })
 
+const ConfigStub = defineComponent({
+  props: {
+    allowPeerToggle: Boolean,
+  },
+  setup(props) {
+    return () => h('div', { 'data-peer-toggle': String(props.allowPeerToggle) })
+  },
+})
+
 const INSTANCE_ID = '00000000-0000-0000-0000-000000000001'
 const INSTANCE_UUID = {
   part1: 0,
@@ -219,15 +228,20 @@ function makeRemoteApi(overrides: Record<string, unknown> = {}) {
   }
 }
 
-function mountRemoteManagement(api: ReturnType<typeof makeRemoteApi>) {
+function mountRemoteManagement(
+  api: ReturnType<typeof makeRemoteApi>,
+  props: Record<string, unknown> = {},
+  config: unknown = true,
+) {
   return mount(RemoteManagement, {
     props: {
       api,
       instanceId: INSTANCE_ID,
+      ...props,
     },
     global: {
       stubs: {
-        Config: true,
+        Config: config as any,
         ConfigEditDialog: true,
         Status: true,
       },
@@ -236,6 +250,17 @@ function mountRemoteManagement(api: ReturnType<typeof makeRemoteApi>) {
 }
 
 describe('RemoteManagement config save', () => {
+  it('keeps peer toggles enabled when remote capability is unknown', async () => {
+    const wrapper = mountRemoteManagement(makeRemoteApi(), {}, ConfigStub)
+
+    try {
+      await settleRemoteManagement()
+      expect(wrapper.find('[data-peer-toggle]').attributes('data-peer-toggle')).toBe('true')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('saves the current network config without dropping boolean fields', async () => {
     const config = makeFlagConfig()
     const expectedFlags = snapshotBooleanConfigFields(config)
@@ -248,7 +273,7 @@ describe('RemoteManagement config save', () => {
       save_config: vi.fn(async () => undefined),
     })
 
-    const wrapper = mountRemoteManagement(api)
+    const wrapper = mountRemoteManagement(api, { remotePeerToggleSupported: false }, ConfigStub)
 
     try {
       await settleRemoteManagement()
@@ -256,6 +281,7 @@ describe('RemoteManagement config save', () => {
       const saveButton = wrapper.find('button[data-label="web.device_management.save_config"]')
       expect(saveButton.exists()).toBe(true)
       expect(saveButton.attributes('disabled')).toBeUndefined()
+      expect(wrapper.find('[data-peer-toggle]').attributes('data-peer-toggle')).toBe('false')
 
       await saveButton.trigger('click')
       await flushPromises()
