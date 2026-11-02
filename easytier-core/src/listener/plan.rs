@@ -73,6 +73,9 @@ impl ListenerSchemeRegistry {
         self
     }
 
+    // Production allows the shadow for every scheme in this fork (faketcp
+    // gained IPv6 support), so only tests use this for now.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn disable_ipv6_shadow(mut self, scheme: impl Into<String>) -> Self {
         self.no_ipv6_shadow.insert(normalize_scheme(scheme));
         self
@@ -159,7 +162,6 @@ where
     if external_factory.is_some_and(|factory| factory.supports_scheme("unix")) {
         schemes = schemes.support("unix", ListenerKind::External);
     }
-    schemes = schemes.disable_ipv6_shadow("faketcp");
 
     let mut plan = plan_listeners(config.request(self_id), &schemes);
     for failure in &mut plan.failures {
@@ -400,7 +402,6 @@ mod tests {
             .support("udp", ListenerKind::UdpSession)
             .support("quic", ListenerKind::UdpSession)
             .support("faketcp", ListenerKind::External)
-            .disable_ipv6_shadow("faketcp")
     }
 
     #[test]
@@ -517,6 +518,26 @@ mod tests {
     }
 
     #[test]
+    fn listener_plan_adds_ipv6_shadow_for_faketcp() {
+        let plan = plan_listeners(
+            ListenerPlanRequest::new(
+                uuid::Uuid::new_v4(),
+                vec!["faketcp://0.0.0.0:11013".parse().unwrap()],
+                true,
+            ),
+            &registry(),
+        );
+
+        assert_eq!(plan.failures, Vec::new());
+        assert_eq!(plan.listeners.len(), 3);
+        assert_eq!(
+            plan.listeners[2].url,
+            "faketcp://[::]:11013".parse().unwrap()
+        );
+        assert!(!plan.listeners[2].must_succeed);
+    }
+
+    #[test]
     fn listener_plan_skips_quic_ipv6_shadow_for_explicit_listener() {
         for (urls, expected) in [
             (["quic://0.0.0.0:11012", "quic://[::]:11012"], 3),
@@ -625,7 +646,7 @@ mod tests {
                 vec!["faketcp://0.0.0.0:11013".parse().unwrap()],
                 true,
             ),
-            &registry(),
+            &registry().disable_ipv6_shadow("faketcp"),
         );
 
         assert_eq!(plan.failures, Vec::new());
