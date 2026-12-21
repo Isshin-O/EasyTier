@@ -552,7 +552,7 @@ impl RelayPeerMap {
                 remote_static,
                 msg2_pb.protected_session,
             )
-            .map_err(|e| Error::RouteError(Some(format!("{e:?}"))))?;
+            .map_err(|e| Error::RouteError(Some(format!("{e:#}"))))?;
 
         Ok(self
             .peer_session_store
@@ -708,7 +708,7 @@ impl RelayPeerMap {
                 false,
                 msg1_pb.protected_session,
             )
-            .map_err(|e| Error::RouteError(Some(format!("{e:?}"))))?;
+            .map_err(|e| Error::RouteError(Some(format!("{e:#}"))))?;
         self.peer_session_store
             .reserve_relay_responder(&mut pending, &remote_static_key)?;
         let msg2_pb = RelayNoiseMsg2Pb {
